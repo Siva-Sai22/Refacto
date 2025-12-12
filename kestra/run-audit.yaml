@@ -1,0 +1,96 @@
+id: mule_815602
+namespace: company.team
+
+tasks: 
+  - id: working_directory
+    type: io.kestra.plugin.core.flow.WorkingDirectory
+    tasks:
+      - id: clone_repo
+        type: io.kestra.plugin.git.Clone
+        url: "{{trigger.body.repo_url}}"
+
+      - id: analyze_file
+        type: io.kestra.plugin.scripts.python.Commands
+        namespaceFiles:
+          enabled: true
+        beforeCommands:
+          - pip install kestra gitpython pylint flake8 black
+        commands:
+          - cd {{ outputs.clone_repo.directory }}
+          - python analyze.py "{{ trigger.body.file_path }}"
+        outputFiles:
+          - refactorings.md
+
+  - id: check_report
+    type: io.kestra.plugin.scripts.shell.Commands
+    commands:
+      - |
+        REPORT_FILE="{{ outputs.analyze_file.outputFiles['refactorings.md'] }}"
+        if [ -s "$REPORT_FILE" ]; then
+          # Check if the report says needs refactoring
+          if grep -q "NEEDS REFACTORING" "$REPORT_FILE"; then
+            echo '::{"outputs":{"needs_refactoring":true}}::'
+          else
+            echo '::{"outputs":{"needs_refactoring":false}}::'
+          fi
+        else
+          echo '::{"outputs":{"needs_refactoring":false}}::'
+        fi
+    
+  - id: create_issue_condition
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ outputs.check_report.vars.needs_refactoring == true }}"
+    then:
+      - id: extract_summary
+        type: io.kestra.plugin.scripts.python.Commands
+        namespaceFiles:
+            enabled: true
+        commands:
+          - python extract.py "{{ outputs.analyze_file.outputFiles['refactorings.md'] }}"
+
+      - id: parse_repo_info
+        type: io.kestra.plugin.scripts.shell.Commands
+        commands:
+          - |
+            REPO_URL="{{ trigger.body.repo_url }}"
+            
+            # Extract owner/repo from URL
+            # Remove protocol and domain, then .git extension
+            OWNER_REPO=$(echo "$REPO_URL" | sed 's|https://github.com/||' | sed 's|http://github.com/||' | sed 's|git@github.com:||' | sed 's/\.git$//')
+            
+            echo '::{"outputs":{"owner_repo":"'$OWNER_REPO'"}}::'
+
+      - id: create_issue
+        type: io.kestra.plugin.github.issues.Create
+        oauthToken: "{{ secret('GITHUB_TOKEN') }}"
+        repository: "{{ outputs.parse_repo_info.vars.owner_repo }}"
+        title: "🔧 RefactoRL needed for {{ trigger.body.file_path }}"
+        body: |
+          # 🛠️ Code Refactoring Required
+          
+          ## Analysis Report
+          A code analysis has identified several issues in `{{ trigger.body.file_path }}` that require refactoring.
+          
+          ### 📊 Summary
+          {{ outputs.extract_summary.vars.SUMMARY }}
+          
+          ### ⚠️ Top Issues Identified
+          {{ outputs.extract_summary.vars.TOP_ISSUES }}
+          
+          ### 🎯 Key Recommendations
+          {{ outputs.extract_summary.vars.RECOMMENDATIONS }}
+          
+          ## 📋 Next Steps
+          1. Review the detailed report attached below
+          2. Prioritize fixes based on severity
+          3. Create a refactoring plan
+          4. Update tests as needed
+
+
+triggers:
+  - id: webhook_trigger
+    type: io.kestra.plugin.core.trigger.Webhook
+    key: abcdef
+    conditions: 
+      - type: io.kestra.plugin.core.condition.Expression
+        expression: "{{trigger.body.repo_url and trigger.body.file_path}}"
