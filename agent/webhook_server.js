@@ -35,7 +35,27 @@ async function runCline(owner_repo) {
   currentTask = { owner_repo, startedAt: new Date().toISOString() };
   log(`Starting Cline for ${owner_repo}...`, "green");
 
-  const prompt = `Use get_next_issue tool with owner/repo='${owner_repo}' to find the task. Read the issue body to understand what file needs to be fixed and how. Clone the git repo. Make the required changes to the code. Verify by reading the file that changes are made. Then use submit_work tool with owner/repo='${owner_repo}' to commit and create a PR. Take the tools from the refactor-rl MCP server. Atlast delete the cloned repo from the workdir.`;
+  const prompt = `
+  Your task is to resolve an open issue in the repository '${owner_repo}' using the 'refactor-rl' MCP server tools.
+  Follow this strict execution plan:
+  1. **Analyze**: Call \`get_next_issue\` with owner/repo='${owner_repo}'.
+    - Carefully read the issue body to understand the context, the bug, or the refactoring goal.
+    - Identify which files need modification.
+  2. **Setup**: Clone the git repository to your local working directory.
+  3. **Implement**: 
+    - specific_file = [Identify the target file based on your analysis].
+    - Apply the required changes to the code. Ensure you maintain the existing coding style and formatting of the project.
+  4. **Verify**: 
+    - Read the modified file(s) back to confirm the changes are syntactically correct and address the issue requirements.
+  5. **Submit**: 
+    - Call \`submit_work\` with owner/repo='${owner_repo}'.
+    - **CRITICAL: Write a professional Pull Request description.** Do not use generic text. Your description must include:
+      - **Summary**: A clear, high-level explanation of what you changed.
+      - **Rationale**: Why this change was necessary (referencing the issue analysis).
+      - **Changes**: A bulleted list of specific modifications (e.g., "Added type safety to user object", "Fixed null pointer exception in helper function").
+      - **Footer**: "Fixes #<Issue_ID>" (Extract the Issue ID from step 1).
+  6. **Cleanup**: Delete the cloned repository from the working directory to free up space.
+`;
 
   try {
     const proc = Bun.spawn(["cline", "-y", prompt], {
