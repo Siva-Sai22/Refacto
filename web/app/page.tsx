@@ -152,7 +152,7 @@ const features = [
 export default function Home() {
   return (
     <ProtectedRoute>
-      <div className="gradient-bg min-h-screen flex flex-col">
+      <div className="gradient-bg flex flex-col min-h-screen">
         <Navbar />
 
         <main className="flex-1 relative z-10">

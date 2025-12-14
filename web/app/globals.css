@@ -90,12 +90,15 @@ body {
 }
 
 /* Animated geometric background */
+/* Animated geometric background */
 .gradient-bg {
   background: radial-gradient(circle at top center,
       color-mix(in srgb, var(--primary-start) 8%, var(--background)) 0%,
       var(--background) 50%);
   position: relative;
-  overflow-x: hidden;
+  overflow: hidden;
+  /* Prevent pseudo-elements from causing scroll */
+  width: 100%;
 }
 
 .gradient-bg::before {
@@ -108,7 +111,8 @@ body {
   background: radial-gradient(circle,
       color-mix(in srgb, var(--primary-start) 15%, transparent) 0%,
       transparent 60%);
-  filter: blur(60px);
+  filter: blur(80px);
+  /* Increased blur for smoother look */
   animation: float 25s infinite alternate ease-in-out;
   pointer-events: none;
   z-index: 0;
@@ -124,7 +128,7 @@ body {
   background: radial-gradient(circle,
       color-mix(in srgb, var(--primary-end) 12%, transparent) 0%,
       transparent 60%);
-  filter: blur(50px);
+  filter: blur(60px);
   animation: float 30s infinite alternate-reverse ease-in-out;
   pointer-events: none;
   z-index: 0;
@@ -136,11 +140,12 @@ body {
   }
 
   50% {
-    transform: translate(5%, 5%) scale(1.05);
+    transform: translate(3%, 3%) scale(1.05);
+    /* Reduced movement range */
   }
 
   100% {
-    transform: translate(-2%, 8%) scale(0.95);
+    transform: translate(-2%, 5%) scale(0.95);
   }
 }
 
