@@ -6,6 +6,79 @@ import json
 from typing import Dict, List, Tuple
 from datetime import datetime
 
+# Gemini API Key - Replace with your actual key
+GEMINI_API_KEY = "YOUR_GEMINI_API_KEY_HERE"
+
+
+def ask_gemini(file_path: str, file_content: str, user_prompt: str) -> str:
+    """Call Gemini 2.5 Flash API with file contents and user prompt"""
+    import google.generativeai as genai
+    
+    genai.configure(api_key=GEMINI_API_KEY)
+    model = genai.GenerativeModel('gemini-2.5-flash')
+    
+    prompt = f"""You are a code refactoring assistant. Analyze the given code and provide a detailed refactoring plan based on the user's request.
+
+User Request: {user_prompt}
+
+File: {file_path}
+Content:
+```
+{file_content}
+```
+
+Provide a detailed refactoring plan that includes:
+1. A summary of the changes needed
+2. Specific issues or areas to address
+3. Step-by-step recommendations for implementing the changes
+
+Format your response as markdown suitable for a GitHub issue. Be specific and actionable."""
+    
+    response = model.generate_content(prompt)
+    return response.text
+
+
+def write_gemini_report(file_path: str, user_prompt: str, gemini_response: str):
+    """Write Gemini response to refactorings.md in the same format as static analysis"""
+    from datetime import datetime
+    
+    with open('refactorings.md', 'w') as f:
+        # Header - always include NEEDS REFACTORING to continue the flow
+        f.write("# Code Refactoring Report\n\n")
+        f.write(f"**Analysis Date:** {datetime.now().isoformat()}\n")
+        f.write(f"**File:** {os.path.basename(file_path)}\n")
+        f.write(f"**Mode:** AI-Assisted (Gemini 2.0 Flash)\n")
+        f.write(f"**Status:** 🔄 **NEEDS REFACTORING**\n\n")
+        
+        # User prompt section
+        f.write("## User Request\n\n")
+        f.write(f"> {user_prompt}\n\n")
+        
+        # Summary section (for extract.py compatibility)
+        f.write("## Summary\n\n")
+        f.write("- **Analysis Type:** AI-Assisted Refactoring\n")
+        f.write(f"- **User Prompt:** {user_prompt[:100]}{'...' if len(user_prompt) > 100 else ''}\n")
+        f.write("- **Total Issues:** See AI recommendations below\n\n")
+        
+        # Detailed Issues section (for extract.py compatibility)
+        f.write("## Detailed Issues\n\n")
+        f.write("See AI-generated recommendations below.\n\n")
+        
+        # Gemini response as recommendations
+        f.write("## Refactoring Suggestions\n\n")
+        f.write(gemini_response)
+        f.write("\n\n")
+        
+        # General recommendations
+        f.write("## General Recommendations\n\n")
+        f.write("1. **Review AI Suggestions**: Carefully review the AI-generated recommendations\n")
+        f.write("2. **Test Before Refactoring**: Ensure you have adequate test coverage\n")
+        f.write("3. **Refactor Incrementally**: Make small, safe changes\n")
+        f.write("4. **Validate Changes**: Run tests after each change\n")
+    
+    print(f"✓ AI-assisted refactoring report written to refactorings.md")
+
+
 class CodeAnalyzer:
     def __init__(self, file_path: str):
         self.file_path = file_path
@@ -245,32 +318,73 @@ class CodeAnalyzer:
         return needs_refactor, issue_strings
 
 def main():
-    if len(sys.argv) != 2:
-        print("Usage: python analyzer.py <file_path>")
+    if len(sys.argv) < 2:
+        print("Usage: python analysis.py <file_path> [user_prompt]")
         sys.exit(1)
     
     file_path = sys.argv[1]
+    user_prompt = sys.argv[2] if len(sys.argv) > 2 else ""
     
     if not os.path.exists(file_path):
         print(f"Error: File '{file_path}' not found")
         sys.exit(1)
     
-    analyzer = CodeAnalyzer(file_path)
-    needs_refactor, issues = analyzer.analyze()
-    
-    # Output in Kestra-friendly format
-    output = {
-        "needs_refactor": needs_refactor,
-        "issues": issues,
-        "file": file_path,
-        "issue_count": len(issues)
-    }
-    
-    print(json.dumps(output, indent=2))
-    
-    # ALWAYS exit with 0 - let Kestra decide based on needs_refactor
-    # instead of exiting with 1 which fails the task
-    sys.exit(0)
+    # Check if user provided a prompt (non-empty string)
+    if user_prompt and user_prompt.strip():
+        print(f"📝 User prompt detected: '{user_prompt}'")
+        print("🤖 Using Gemini 2.0 Flash for AI-assisted analysis...")
+        
+        try:
+            # Read file contents
+            with open(file_path, 'r') as f:
+                file_content = f.read()
+            
+            # Call Gemini API
+            gemini_response = ask_gemini(file_path, file_content, user_prompt)
+            
+            # Write report
+            write_gemini_report(file_path, user_prompt, gemini_response)
+            
+            # Output in Kestra-friendly format
+            output = {
+                "needs_refactor": True,  # Always true for AI-assisted mode
+                "mode": "gemini",
+                "user_prompt": user_prompt,
+                "file": file_path
+            }
+            
+            print(json.dumps(output, indent=2))
+            sys.exit(0)
+            
+        except Exception as e:
+            print(f"Error calling Gemini API: {str(e)}")
+            # Fallback: still write a report so the flow can continue
+            with open('refactorings.md', 'w') as f:
+                f.write("# Code Refactoring Report\n\n")
+                f.write(f"**Status:** ❌ **ERROR**\n\n")
+                f.write(f"Failed to get AI analysis: {str(e)}\n")
+            sys.exit(1)
+    else:
+        # No prompt - run static analysis
+        print("🔍 No user prompt - running static analysis...")
+        
+        analyzer = CodeAnalyzer(file_path)
+        needs_refactor, issues = analyzer.analyze()
+        
+        # Output in Kestra-friendly format
+        output = {
+            "needs_refactor": needs_refactor,
+            "mode": "static",
+            "issues": issues,
+            "file": file_path,
+            "issue_count": len(issues)
+        }
+        
+        print(json.dumps(output, indent=2))
+        
+        # ALWAYS exit with 0 - let Kestra decide based on needs_refactor
+        # instead of exiting with 1 which fails the task
+        sys.exit(0)
 
 if __name__ == "__main__":
     main()

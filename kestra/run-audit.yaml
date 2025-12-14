@@ -1,5 +1,5 @@
-id: mule_815602
-namespace: company.team
+id: run-audit
+namespace: company.team1
 
 tasks: 
   - id: working_directory
@@ -14,10 +14,10 @@ tasks:
         namespaceFiles:
           enabled: true
         beforeCommands:
-          - pip install kestra gitpython pylint flake8 black
+          - pip install kestra gitpython pylint flake8 black google-generativeai
         commands:
           - cd {{ outputs.clone_repo.directory }}
-          - python analyze.py "{{ trigger.body.file_path }}"
+          - python analysis.py "{{ trigger.body.file_path }}" "{{ trigger.body.user_prompt | default('') }}"
         outputFiles:
           - refactorings.md
 
@@ -74,7 +74,7 @@ tasks:
           ### 📊 Summary
           {{ outputs.extract_summary.vars.SUMMARY }}
           
-          ### ⚠️ Top Issues Identified
+          ### ⚠️ AI-Generated Refactoring Plan
           {{ outputs.extract_summary.vars.TOP_ISSUES }}
           
           ### 🎯 Key Recommendations
@@ -85,6 +85,16 @@ tasks:
           2. Prioritize fixes based on severity
           3. Create a refactoring plan
           4. Update tests as needed
+        labels:
+          - RefactorRL
+
+  - id: call_backend
+    type: io.kestra.plugin.core.http.Request
+    uri: http://host.docker.internal:3000/api/webhook
+    method: POST
+    contentType: application/json
+    body: |
+      {{ {"owner_repo": outputs.parse_repo_info.vars.owner_repo, "issueUrl": outputs.create_issue.issueUrl, "userId": trigger.body.user_id} }}
 
 
 triggers:
@@ -93,4 +103,4 @@ triggers:
     key: abcdef
     conditions: 
       - type: io.kestra.plugin.core.condition.Expression
-        expression: "{{trigger.body.repo_url and trigger.body.file_path}}"
+        expression: "{{ trigger.body.repo_url and trigger.body.file_path }}"

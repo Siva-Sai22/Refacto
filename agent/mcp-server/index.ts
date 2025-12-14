@@ -142,8 +142,24 @@ server.registerTool(
     },
   },
   async ({ owner, repo, repoPath, branchName, commitMessage, prTitle, prBody, issueNumber }) => {
+    if (!GITHUB_TOKEN) {
+      return {
+        content: [
+          {
+            type: "text" as const,
+            text: "Error: GITHUB_TOKEN environment variable is not set. Please set it to authenticate with GitHub.",
+          },
+        ],
+      };
+    }
+
     try {
       const git: SimpleGit = simpleGit(repoPath);
+
+      // Configure git remote with token-based authentication
+      // This allows pushing without interactive credential prompts
+      const authenticatedUrl = `https://x-access-token:${GITHUB_TOKEN}@github.com/${owner}/${repo}.git`;
+      await git.remote(["set-url", "origin", authenticatedUrl]);
 
       // Ensure we're on the main branch and up to date
       await git.fetch("origin");
@@ -163,7 +179,19 @@ server.registerTool(
       await git.commit(commitMessage);
 
       // Push to remote
-      await git.push("origin", branchName, ["--set-upstream"]);
+      try {
+        await git.push("origin", branchName, ["--set-upstream"]);
+      } catch (pushError) {
+        const pushErrorMsg = pushError instanceof Error ? pushError.message : String(pushError);
+        return {
+          content: [
+            {
+              type: "text" as const,
+              text: `Error pushing to remote: ${pushErrorMsg}\n\nMake sure your GITHUB_TOKEN has 'Contents: Read and Write' permission in addition to 'Pull requests' permission.`,
+            },
+          ],
+        };
+      }
 
       // Create PR using gh CLI
       let prBodyText = prBody || commitMessage;
@@ -189,13 +217,13 @@ server.registerTool(
 
         const output = await new Response(proc.stdout).text();
         const errorOutput = await new Response(proc.stderr).text();
-        
+
         await proc.exited;
-        
+
         if (proc.exitCode !== 0) {
           throw new Error(errorOutput || "gh CLI failed");
         }
-        
+
         prUrl = output.trim();
       } catch (ghError) {
         const errorMessage = ghError instanceof Error ? ghError.message : String(ghError);

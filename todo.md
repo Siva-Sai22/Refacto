@@ -42,9 +42,9 @@
 - [x] Install MCP SDK: npm install @modelcontextprotocol/sdk.
 - [x] Tool 1 (get_next_issue): Uses GitHub API to fetch the oldest issue with label [RefactorRL]. Returns the issue body (file path + instructions).
 - [x] Tool 2 (submit_work): Uses simple-git to: git add ., git commit, git push origin branch-name, gh pr create.
-- [ ] Configure Cline
-- [ ] Add your local MCP server to Cline's configuration file (usually cline_config.json or VS Code settings).
-- [ ] Enable "Auto-Approve" or "Always Allow" permissions for this MCP server.
+- [x] Configure Cline
+- [x] Add your local MCP server to Cline's configuration file (usually cline_config.json or VS Code settings).
+- [x] Enable "Auto-Approve" or "Always Allow" permissions for this MCP server.
 - [ ] Create the Daemon Script (/agent/start_daemon.sh)
 - [ ] Write the loop:
     ```bash
