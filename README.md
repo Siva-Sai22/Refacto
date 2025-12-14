@@ -5,8 +5,7 @@
 ## ✨ Features
 
 ### Core Capabilities
-- **🔍 Static Code Analysis**: Detect code smells, complexity issues, line length violations, and duplicate code
-- **🤖 AI-Powered Analysis**: Use Gemini 2.5 Flash for intelligent, context-aware refactoring suggestions
+- **🤖 AI-Powered Analysis**: Use Gemini 2.5 Flash via Kestra's AI Agent plugin for intelligent, context-aware refactoring suggestions
 - **📋 Automatic Issue Creation**: Creates detailed GitHub issues with analysis reports and recommendations
 - **🔧 Autonomous Fixes**: Cline agent picks up issues and submits Pull Requests automatically
 
@@ -23,14 +22,12 @@ flowchart LR
     A[Web UI] --> B[Next.js API]
     B --> C[Kestra Webhook]
     C --> D[Clone Repo]
-    D --> E{User Prompt?}
-    E -->|Yes| F[Gemini AI Analysis]
-    E -->|No| G[Static Analysis]
-    F --> H[Create GitHub Issue]
-    G --> H
-    H --> I[Webhook Server]
-    I --> J[Cline Agent]
-    J --> K[Submit PR]
+    D --> E[Read Target File]
+    E --> F[Gemini AI Agent]
+    F --> G[Create GitHub Issue]
+    G --> H[Webhook Server]
+    H --> I[Cline Agent]
+    I --> J[Submit PR]
 ```
 
 ### Components
@@ -43,7 +40,8 @@ flowchart LR
 
 2. **Orchestrator (`/kestra`)**: Kestra flows that:
    - Clone target repositories
-   - Run static or AI-powered analysis
+   - Read target file content
+   - Run AI-powered analysis via Gemini AI Agent plugin
    - Create GitHub issues with detailed reports
    - Trigger the agent webhook
 
@@ -58,8 +56,8 @@ flowchart LR
 |-------|-------------|
 | **Frontend** | Next.js 15, React 19, TypeScript, Tailwind CSS |
 | **Backend** | Next.js API Routes, PostgreSQL, JWT |
-| **Orchestration** | Kestra |
-| **AI/ML** | Gemini 2.5 Flash, Static Analysis (Pylint, Flake8) |
+| **Orchestration** | Kestra, Kestra AI Agent Plugin |
+| **AI/ML** | Gemini 2.5 Flash |
 | **Agent** | Cline, Model Context Protocol (MCP) |
 | **Runtime** | Bun, Docker |
 
@@ -77,8 +75,9 @@ refacto/
 │   └── database/         # PostgreSQL connection & auth utils
 ├── kestra/                # Kestra flow definitions
 │   ├── run-audit.yaml    # Main audit workflow
-│   ├── analysis.py       # Static & AI analysis script
-│   └── extract.py        # Report parsing utilities
+│   ├── docker-compose.yml # Kestra Docker setup
+│   ├── analysis.py       # Legacy static analysis (not used)
+│   └── extract.py        # Legacy report parsing (not used)
 ├── agent/                 # Cline agent & MCP server
 │   ├── mcp-server/       # MCP tool server (GitHub integration)
 │   └── webhook_server.js # Express server for Kestra callbacks
@@ -92,7 +91,7 @@ refacto/
 - Node.js 18+ or Bun
 - Docker (for Kestra)
 - PostgreSQL database
-- Python 3.8+ (for analysis scripts)
+- Gemini API Key (for AI analysis)
 
 ### 1. Database Setup
 
@@ -138,7 +137,9 @@ cd kestra
 docker-compose up -d
 ```
 
-Then import `run-audit.yaml` into Kestra and update the namespace files.
+Then import `run-audit.yaml` into Kestra and configure secrets:
+- `API_KEY`: Your Gemini API key
+- `GITHUB_TOKEN`: GitHub personal access token with repo permissions
 
 ### 4. Agent Setup
 
@@ -174,7 +175,7 @@ bun install
 - [x] Frontend UI with authentication
 - [x] Kestra workflow (clone, analyze, issue creation)
 - [x] Static analysis (Pylint, Flake8, custom checks)
-- [x] AI-powered analysis (Gemini integration)
+- [x] AI-powered analysis (Gemini AI Agent integration)
 - [x] Issue tracking per user
 - [x] MCP server with GitHub tools
 - [x] Agent webhook server
