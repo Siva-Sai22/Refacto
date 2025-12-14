@@ -1,15 +1,28 @@
 import { NextResponse } from 'next/server';
+import { extractToken, verifyToken } from '@/database/auth';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { repoUrl, targetPath } = body;
+    const { repoUrl, targetPath, userPrompt, userId } = body;
 
     if (!repoUrl || !targetPath) {
       return NextResponse.json(
         { error: 'Missing repoUrl or targetPath' },
         { status: 400 }
       );
+    }
+
+    // Optionally verify token if provided
+    const authHeader = request.headers.get('Authorization');
+    const token = extractToken(authHeader);
+    let authenticatedUserId = userId;
+
+    if (token) {
+      const payload = verifyToken(token);
+      if (payload) {
+        authenticatedUserId = payload.userId;
+      }
     }
 
     const kestraUrl = process.env.KESTRA_API_URL;
@@ -22,16 +35,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // Assuming Kestra expects a POST request to trigger a flow execution
-    // Adjust the payload structure based on your Kestra flow definition
+    // Trigger Kestra flow with userId so it can be returned in webhook
     const response = await fetch(kestraUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        repoUrl,
-        targetPath,
+        "repo_url": repoUrl,
+        "file_path": targetPath,
+        "user_prompt": userPrompt || "",
+        "user_id": authenticatedUserId || null,
       }),
     });
 
@@ -44,7 +58,19 @@ export async function POST(request: Request) {
       );
     }
 
-    const data = await response.json();
+    // Handle response - Kestra may return empty body or non-JSON
+    const responseText = await response.text();
+    let data = { success: true, message: 'Audit triggered successfully' };
+
+    if (responseText) {
+      try {
+        data = JSON.parse(responseText);
+      } catch {
+        // Response is not JSON, use the text as message
+        data = { success: true, message: responseText || 'Audit triggered' };
+      }
+    }
+
     return NextResponse.json(data);
 
   } catch (error) {
