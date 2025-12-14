@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RefactorRL - AI-Powered Code Analysis",
-  description: "Automated code refactoring and analysis powered by AI",
+  title: "Refacto - AI-Powered Code Refactoring",
+  description: "Intelligent code analysis and automated refactoring with Gemini AI",
 };
 
 export default function RootLayout({

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import Navbar from "./components/Navbar";
 import { useAuth } from "./components/AuthContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 
@@ -51,10 +51,10 @@ function AuditForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="w-full flex flex-col gap-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <div>
-        <label htmlFor="repoUrl" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-          Repo URL
+        <label htmlFor="repoUrl" className="label">
+          Repository URL
         </label>
         <input
           type="url"
@@ -63,11 +63,12 @@ function AuditForm() {
           onChange={(e) => setRepoUrl(e.target.value)}
           placeholder="https://github.com/username/repo"
           required
-          className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-white"
+          className="input-field"
         />
       </div>
+
       <div>
-        <label htmlFor="targetPath" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
+        <label htmlFor="targetPath" className="label">
           Target Path
         </label>
         <input
@@ -75,36 +76,54 @@ function AuditForm() {
           id="targetPath"
           value={targetPath}
           onChange={(e) => setTargetPath(e.target.value)}
-          placeholder="/src/components"
+          placeholder="/src/components/Button.js"
           required
-          className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-white"
+          className="input-field"
         />
       </div>
+
       <div>
-        <label htmlFor="userPrompt" className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
-          AI Prompt <span className="text-zinc-500 dark:text-zinc-400 font-normal">(optional)</span>
+        <label htmlFor="userPrompt" className="label">
+          AI Prompt <span className="label-hint">(optional)</span>
         </label>
         <textarea
           id="userPrompt"
           value={userPrompt}
           onChange={(e) => setUserPrompt(e.target.value)}
-          placeholder="e.g., Convert this JS file to TypeScript, Add error handling, Optimize performance..."
+          placeholder="e.g., Convert to TypeScript, Add error handling, Optimize performance..."
           rows={3}
-          className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-zinc-800 dark:text-white resize-none"
+          className="input-field resize-none"
         />
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-          Leave empty for static analysis, or describe what you want to do with the file.
+        <p className="mt-2 text-xs text-[var(--muted-foreground)]">
+          Leave empty for static analysis, or describe what refactoring you want.
         </p>
       </div>
+
       <button
         type="submit"
         disabled={loading}
-        className="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+        className="btn-primary mt-2"
       >
-        {loading ? "Starting..." : userPrompt.trim() ? "🤖 Start AI Analysis" : "🔍 Start Static Analysis"}
+        {loading ? (
+          <span className="flex items-center justify-center gap-2">
+            <span className="spinner" style={{ width: '1rem', height: '1rem', borderWidth: '2px' }}></span>
+            Starting...
+          </span>
+        ) : userPrompt.trim() ? (
+          <span className="flex items-center justify-center gap-2">
+            <span>🤖</span>
+            Start AI Analysis
+          </span>
+        ) : (
+          <span className="flex items-center justify-center gap-2">
+            <span>🔍</span>
+            Start Static Analysis
+          </span>
+        )}
       </button>
+
       {message && (
-        <div className={`text-sm ${message.startsWith("Error") ? "text-red-600" : "text-green-600"}`}>
+        <div className={message.startsWith("Error") ? "error-text" : "success-text"}>
           {message}
         </div>
       )}
@@ -112,38 +131,82 @@ function AuditForm() {
   );
 }
 
-export default function Home() {
-  const { user, logout } = useAuth();
+const features = [
+  {
+    icon: "🔍",
+    title: "Smart Analysis",
+    description: "Detect code smells, complexity issues, and style violations"
+  },
+  {
+    icon: "🤖",
+    title: "AI-Powered",
+    description: "Use Gemini AI for intelligent refactoring suggestions"
+  },
+  {
+    icon: "🔧",
+    title: "Auto-Fix",
+    description: "Automated PR creation with suggested improvements"
+  }
+];
 
+export default function Home() {
   return (
     <ProtectedRoute>
-      <div className="flex min-h-screen flex-col bg-zinc-50 font-sans dark:bg-black">
-        {/* Header */}
-        <header className="border-b border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
-          <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-            <h1 className="text-xl font-bold text-black dark:text-white">RefactorRL</h1>
-            <div className="flex items-center gap-4">
-              <span className="text-sm text-zinc-600 dark:text-zinc-400">{user?.email}</span>
-              <Link href="/issues" className="text-sm text-blue-600 hover:text-blue-500">
-                My Issues
-              </Link>
-              <button
-                onClick={logout}
-                className="text-sm text-zinc-600 dark:text-zinc-400 hover:text-black dark:hover:text-white"
-              >
-                Logout
-              </button>
+      <div className="gradient-bg min-h-screen flex flex-col">
+        <Navbar />
+
+        <main className="flex-1 relative z-10">
+          {/* Hero Section */}
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+            <div className="text-center mb-12">
+              <h1 className="text-4xl sm:text-5xl font-bold mb-4">
+                <span className="brand">Refacto</span>
+              </h1>
+              <p className="text-lg text-[var(--muted)] max-w-2xl mx-auto">
+                AI-powered code refactoring platform. Analyze your code, get intelligent suggestions,
+                and automatically create pull requests with improvements.
+              </p>
+            </div>
+
+            {/* Features */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-12">
+              {features.map((feature, index) => (
+                <div key={index} className="feature-card">
+                  <div className="feature-icon">
+                    {feature.icon}
+                  </div>
+                  <h3 className="font-semibold mb-2">{feature.title}</h3>
+                  <p className="text-sm text-[var(--muted)]">{feature.description}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Main Form Card */}
+            <div className="max-w-xl mx-auto">
+              <div className="glass-card p-8">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 rounded-lg bg-[var(--primary-gradient)] flex items-center justify-center text-white">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold">Start New Audit</h2>
+                    <p className="text-sm text-[var(--muted)]">Analyze a file in your repository</p>
+                  </div>
+                </div>
+                <AuditForm />
+              </div>
             </div>
           </div>
-        </header>
-
-        {/* Main Content */}
-        <main className="flex-1 flex items-center justify-center p-8">
-          <div className="w-full max-w-md p-8 bg-white dark:bg-zinc-900 rounded-lg shadow-md">
-            <h2 className="text-2xl font-bold mb-6 text-black dark:text-white text-center">Code Audit</h2>
-            <AuditForm />
-          </div>
         </main>
+
+        {/* Footer */}
+        <footer className="relative z-10 border-t border-[var(--card-border)] py-6">
+          <div className="max-w-6xl mx-auto px-4 text-center text-sm text-[var(--muted)]">
+            Powered by Kestra, Gemini AI, and Cline
+          </div>
+        </footer>
       </div>
     </ProtectedRoute>
   );
