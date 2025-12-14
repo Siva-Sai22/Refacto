@@ -35,8 +35,7 @@ function AuditForm() {
 
       if (response.ok) {
         const data = await response.json();
-        const modeText = userPrompt.trim() ? "AI-assisted refactoring" : "Static analysis";
-        setMessage(`${modeText} started successfully!`);
+        setMessage(`AI-assisted refactoring started successfully!`);
         console.log("Audit started:", data);
       } else {
         const errorData = await response.json();
@@ -84,7 +83,7 @@ function AuditForm() {
 
       <div>
         <label htmlFor="userPrompt" className="label">
-          AI Prompt <span className="label-hint">(optional)</span>
+          Refactoring Instructions
         </label>
         <textarea
           id="userPrompt"
@@ -92,16 +91,17 @@ function AuditForm() {
           onChange={(e) => setUserPrompt(e.target.value)}
           placeholder="e.g., Convert to TypeScript, Add error handling, Optimize performance..."
           rows={3}
+          required
           className="input-field resize-none"
         />
         <p className="mt-2 text-xs text-[var(--muted-foreground)]">
-          Leave empty for static analysis, or describe what refactoring you want.
+          Describe the refactoring or changes you want the AI agent to perform.
         </p>
       </div>
 
       <button
         type="submit"
-        disabled={loading}
+        disabled={loading || !userPrompt.trim()}
         className="btn-primary mt-2"
       >
         {loading ? (
@@ -109,15 +109,10 @@ function AuditForm() {
             <span className="spinner" style={{ width: '1rem', height: '1rem', borderWidth: '2px' }}></span>
             Starting...
           </span>
-        ) : userPrompt.trim() ? (
-          <span className="flex items-center justify-center gap-2">
-            <span>🤖</span>
-            Start AI Analysis
-          </span>
         ) : (
           <span className="flex items-center justify-center gap-2">
-            <span>🔍</span>
-            Start Static Analysis
+            <span>🤖</span>
+            Start AI Refactoring
           </span>
         )}
       </button>

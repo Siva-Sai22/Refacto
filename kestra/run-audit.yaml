@@ -1,5 +1,5 @@
-id: run-audit
-namespace: company.team1
+id: mule_815602
+namespace: company.team
 
 tasks: 
   - id: working_directory
@@ -9,15 +9,59 @@ tasks:
         type: io.kestra.plugin.git.Clone
         url: "{{trigger.body.repo_url}}"
 
+      - id: read_file
+        type: io.kestra.plugin.scripts.python.Script
+        script: |
+          import json
+          import os
+          
+          # Construct path - depending on how clone matches CWD
+          # But we can use the output directory from clone safely
+          file_path = "{{ outputs.clone_repo.directory }}/{{ trigger.body.file_path }}"
+          
+          with open(file_path, 'r') as f:
+              content = f.read()
+          
+          # Output content safely as JSON string for Kestra variable
+          output = {"outputs": {"file_content": content}}
+          print("::" + json.dumps(output) + "::")
+
       - id: analyze_file
-        type: io.kestra.plugin.scripts.python.Commands
-        namespaceFiles:
-          enabled: true
-        beforeCommands:
-          - pip install kestra gitpython pylint flake8 black google-generativeai
-        commands:
-          - cd {{ outputs.clone_repo.directory }}
-          - python analysis.py "{{ trigger.body.file_path }}" "{{ trigger.body.user_prompt | default('') }}"
+        type: io.kestra.plugin.ai.agent.AIAgent
+        provider:
+          type: io.kestra.plugin.ai.provider.GoogleGemini
+          modelName: gemini-2.5-flash
+          apiKey: "{{ secret('API_KEY') }}"
+        prompt: |
+          You are a code refactoring assistant. Analyze the given code and provide a detailed refactoring plan based on the user's request.
+
+          User Request: {{ trigger.body.user_prompt }}
+
+          File: {{ trigger.body.file_path }}
+          Content:
+          ```
+          {{ outputs.read_file.vars.file_content }}
+          ```
+
+          Provide a detailed refactoring plan that includes:
+          1. A summary of the changes needed
+          2. Specific issues or areas to address
+          3. Step-by-step recommendations for implementing the changes
+
+          Format your response as markdown suitable for a GitHub issue. Be specific and actionable.
+        
+      - id: save_report
+        type: io.kestra.plugin.scripts.python.Script
+        script: |
+          ai_response = """{{ outputs.analyze_file.textOutput }}"""
+          
+          with open("refactorings.md", "w") as f:
+              # Add NEEDS REFACTORING marker for check_report task
+              f.write("<!-- NEEDS REFACTORING -->\n\n")
+              # Write AI response directly
+              f.write(ai_response)
+          
+          print("✓ AI-assisted refactoring report written to refactorings.md")
         outputFiles:
           - refactorings.md
 
@@ -25,7 +69,7 @@ tasks:
     type: io.kestra.plugin.scripts.shell.Commands
     commands:
       - |
-        REPORT_FILE="{{ outputs.analyze_file.outputFiles['refactorings.md'] }}"
+        REPORT_FILE="{{ outputs.save_report.outputFiles['refactorings.md'] }}"
         if [ -s "$REPORT_FILE" ]; then
           # Check if the report says needs refactoring
           if grep -q "NEEDS REFACTORING" "$REPORT_FILE"; then
@@ -41,12 +85,6 @@ tasks:
     type: io.kestra.plugin.core.flow.If
     condition: "{{ outputs.check_report.vars.needs_refactoring == true }}"
     then:
-      - id: extract_summary
-        type: io.kestra.plugin.scripts.python.Commands
-        namespaceFiles:
-            enabled: true
-        commands:
-          - python extract.py "{{ outputs.analyze_file.outputFiles['refactorings.md'] }}"
 
       - id: parse_repo_info
         type: io.kestra.plugin.scripts.shell.Commands
@@ -64,27 +102,24 @@ tasks:
         type: io.kestra.plugin.github.issues.Create
         oauthToken: "{{ secret('GITHUB_TOKEN') }}"
         repository: "{{ outputs.parse_repo_info.vars.owner_repo }}"
-        title: "🔧 RefactoRL needed for {{ trigger.body.file_path }}"
+        title: "🔧 Refactoring needed for {{ trigger.body.file_path }}"
         body: |
           # 🛠️ Code Refactoring Required
           
-          ## Analysis Report
-          A code analysis has identified several issues in `{{ trigger.body.file_path }}` that require refactoring.
+          **File:** `{{ trigger.body.file_path }}`
+          **Request:** {{ trigger.body.user_prompt }}
           
-          ### 📊 Summary
-          {{ outputs.extract_summary.vars.SUMMARY }}
+          ---
           
-          ### ⚠️ AI-Generated Refactoring Plan
-          {{ outputs.extract_summary.vars.TOP_ISSUES }}
+          {{ outputs.analyze_file.textOutput }}
           
-          ### 🎯 Key Recommendations
-          {{ outputs.extract_summary.vars.RECOMMENDATIONS }}
+          ---
           
           ## 📋 Next Steps
-          1. Review the detailed report attached below
-          2. Prioritize fixes based on severity
-          3. Create a refactoring plan
-          4. Update tests as needed
+          1. Review the suggestions above
+          2. Test before refactoring
+          3. Refactor incrementally
+          4. Validate changes with tests
         labels:
           - RefactorRL
 
@@ -94,7 +129,8 @@ tasks:
     method: POST
     contentType: application/json
     body: |
-      {{ {"owner_repo": outputs.parse_repo_info.vars.owner_repo, "issueUrl": outputs.create_issue.issueUrl, "userId": trigger.body.user_id} }}
+      {{ {"owner_repo": outputs.parse_repo_info.vars.owner_repo} }}
+
 
 
 triggers:
@@ -103,4 +139,4 @@ triggers:
     key: abcdef
     conditions: 
       - type: io.kestra.plugin.core.condition.Expression
-        expression: "{{ trigger.body.repo_url and trigger.body.file_path }}"
+        expression: "{{trigger.body.repo_url and trigger.body.file_path}}"
